@@ -99,7 +99,7 @@ jobs:
 
       # Veracode Agent-Based SCA scans open-source dependencies (pom.xml)
       - name: Veracode SCA Agent Scan
-        uses: veracode/veracode-sca@v2
+        uses: veracode/veracode-sca@v2.1.19
         env:
           SRCCLR_API_TOKEN: ${{ secrets.SRCCLR_API_TOKEN }}
         with:
