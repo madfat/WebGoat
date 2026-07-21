@@ -1,0 +1,103 @@
+name: WebGoat CI & Veracode Security Scan
+
+on:
+  push:
+    branches: [ "devsecops" ]
+  pull_request:
+    branches: [ "devsecops" ]
+  workflow_dispatch:
+
+jobs:
+  # -------------------------------------------------------------
+  # Step 1: Build WebGoat (Generates the compiled executable JAR)
+  # -------------------------------------------------------------
+  build:
+    name: Build WebGoat Application
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: maven
+
+      # WebGoat builds using Maven and packages into target/webgoat-*.jar
+      - name: Build with Maven
+        run: ./mvnw clean package -DskipTests
+
+      # Upload the compiled JAR artifact so scanning jobs can use it
+      - name: Upload Built Application Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: webgoat-artifact
+          path: target/webgoat-*.jar
+
+  # -------------------------------------------------------------
+  # Step 2: Static Application Security Testing (SAST)
+  # -------------------------------------------------------------
+  sast-scan:
+    name: Veracode SAST (Pipeline Scan)
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download Built Application
+        uses: actions/download-artifact@v4
+        with:
+          name: webgoat-artifact
+          path: target/
+
+      # Finds the compiled JAR file dynamically to feed into the scanner
+      - name: Find Target Binary
+        id: find_binary
+        run: |
+          JAR_FILE=$(ls target/webgoat-*.jar | head -n 1)
+          echo "jar_path=$JAR_FILE" >> $GITHUB_OUTPUT
+
+      - name: Veracode Pipeline Scan (SAST)
+        uses: veracode/Veracode-pipeline-scan-action@v1.0.21
+        with:
+          vid: ${{ secrets.VERACODE_API_ID }}
+          vkey: ${{ secrets.VERACODE_API_KEY }}
+          file: ${{ steps.find_binary.outputs.jar_path }}
+          fail_build: false # Set to true if you want findings to break the pipeline
+
+      - name: Upload SAST Results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Veracode-SAST-Results
+          path: results.json
+
+  # -------------------------------------------------------------
+  # Step 3: Software Composition Analysis (SCA)
+  # -------------------------------------------------------------
+  sca-scan:
+    name: Veracode SCA (Dependency Scan)
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: maven
+
+      # Veracode Agent-Based SCA scans open-source dependencies (pom.xml)
+      - name: Veracode SCA Agent Scan
+        uses: veracode/veracode-sca@v2
+        env:
+          SRCCLR_API_TOKEN: ${{ secrets.SRCCLR_API_TOKEN }}
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          create-issues: false # Set to true to automatically open GitHub issues for vulnerable dependencies
