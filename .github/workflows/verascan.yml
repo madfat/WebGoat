@@ -102,7 +102,7 @@ jobs:
           inputFile: results.json
           vid: ${{ secrets.VERACODE_API_ID }}
           vkey: ${{ secrets.VERACODE_API_KEY }}
-          cwe: '117'
+          cwe: '89'
           files: src
           debug: true
           prComment: false
