@@ -65,7 +65,7 @@ jobs:
           echo "jar_path=$JAR_FILE" >> $GITHUB_OUTPUT
 
       - name: Veracode Pipeline Scan (SAST)
-        uses: veracode/Veracode-pipeline-scan-action@v1.0.21
+        uses: veracode/Veracode-pipeline-scan-action@v1.0.23
         with:
           vid: ${{ secrets.VERACODE_API_ID }}
           vkey: ${{ secrets.VERACODE_API_KEY }}
